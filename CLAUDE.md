@@ -85,6 +85,8 @@ git push --force-with-lease origin custom/main-patches
 ## Working style for Claude sessions
 
 - Start each session by reading this file and `CUSTOM_PATCHES.md` so you know what we already diverge on.
+  When rebasing or resolving a conflict, also read `docs/fork-patch-details.md`: it records the exact lines we
+  changed in upstream files, why, and what to keep or drop. Update it in the same commit as any new patch.
 - Before changing upstream code, check whether upstream already has a setting, skill or hook that does the job.
 - Do not commit, push, or open PRs unless asked. Never open PRs against `CoWork-OS/CoWork-OS` unless explicitly told;
   by default PRs target our fork (`SaiRev0/CoWork-OS`).
