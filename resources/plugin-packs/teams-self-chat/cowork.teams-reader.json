@@ -1,0 +1,5 @@
+{
+  "name": "teams-self-chat",
+  "description": "Lets you message yourself in Teams (self-chat) to run tasks. Only your own messages that start with the keyword are read.",
+  "teamsReader": { "mode": "self-chat", "keyword": "!prism" }
+}
