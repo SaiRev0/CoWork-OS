@@ -88,6 +88,7 @@ import {
   normalizeMicrosoftEmailReadScopes,
 } from "../../shared/microsoft-email";
 import { createLogger } from "../utils/logger";
+import { assertChannelAllowed, isChannelAllowed } from "../extensions/restriction-service";
 import { refreshMicrosoftEmailAccessToken } from "../utils/microsoft-email-oauth";
 import {
   registerChannelLiveFetchProvider,
@@ -1668,6 +1669,7 @@ export class ChannelGateway {
     if (!channel) {
       throw new Error("Channel not found");
     }
+    assertChannelAllowed(channel.type); // fork: restriction plugins
 
     if (this.isMicrosoftEmailOAuthChannel(channel)) {
       await this.connectMicrosoftEmailGraphChannel(channel);
@@ -2147,6 +2149,7 @@ export class ChannelGateway {
 
     for (const channel of channels) {
       try {
+        if (!isChannelAllowed(channel.type)) continue; // fork: restriction plugins
         if (this.isMicrosoftEmailOAuthChannel(channel)) {
           continue;
         }
@@ -2175,8 +2178,8 @@ export class ChannelGateway {
   private async connectMicrosoftEmailGraphChannels(
     options: ChannelConnectOptions = {},
   ): Promise<void> {
-    const channels = (await this.channelRepo.findEnabled()).filter((channel) =>
-      this.isMicrosoftEmailOAuthChannel(channel),
+    const channels = (await this.channelRepo.findEnabled()).filter(
+      (channel) => this.isMicrosoftEmailOAuthChannel(channel) && isChannelAllowed(channel.type),
     );
 
     for (const channel of channels) {

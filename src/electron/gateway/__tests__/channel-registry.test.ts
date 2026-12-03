@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getChannelRegistry } from "../channel-registry";
+
+// fork: the bundled restriction pack would otherwise hide channels this suite exercises.
+vi.mock("../../extensions/restriction-service", () => ({ isChannelAllowed: () => true }));
 
 describe("ChannelRegistry", () => {
   const registry = getChannelRegistry();

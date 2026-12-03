@@ -726,6 +726,7 @@ import {
   touchTempWorkspaceLease,
 } from "../utils/temp-workspace-lease";
 import { createLogger, setLogObserver } from "../utils/logger";
+import { assertChannelAllowed } from "../extensions/restriction-service";
 import { isApprovedImportFile } from "../security/file-import-approvals";
 import { FileProvenanceRegistry } from "../security/file-provenance-registry";
 import { listImageVersions } from "../file-hub/image-versions";
@@ -9346,6 +9347,7 @@ export async function setupIpcHandlers(
       data,
       "channel",
     ) as unknown as AddChannelRequest;
+    assertChannelAllowed(validated.type); // fork: restriction plugins
 
     if (validated.type === "telegram") {
       const channel = await gateway.addTelegramChannel(
@@ -9688,6 +9690,7 @@ export async function setupIpcHandlers(
     const validated = validateInput(UpdateChannelSchema, data, "channel update");
     const channel = await gateway.getChannel(validated.id);
     if (!channel) throw new Error("Channel not found");
+    assertChannelAllowed(channel.type); // fork: restriction plugins
 
     const updates: Record<string, unknown> = {};
     if (validated.name !== undefined) updates.name = validated.name;

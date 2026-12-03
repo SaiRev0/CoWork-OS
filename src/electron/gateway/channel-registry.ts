@@ -55,6 +55,7 @@ import { createEmailAdapter } from "./channels/email";
 import { createWhatsAppCloudAdapter } from "./channels/whatsapp-cloud";
 import { createTwilioSmsAdapter } from "./channels/twilio-sms";
 import { createLogger } from "../utils/logger";
+import { isChannelAllowed } from "../extensions/restriction-service";
 import {
   assertSafeLoomMailboxFolder,
   isSecureOrLocalLoomUrl,
@@ -1454,6 +1455,8 @@ export class ChannelRegistry extends EventEmitter {
    */
   register(entry: RegisteredChannel): void {
     const { metadata } = entry;
+
+    if (!isChannelAllowed(metadata.type)) return; // fork: restriction plugins
 
     // Check platform compatibility
     if (metadata.platforms && !metadata.platforms.includes(process.platform)) {
