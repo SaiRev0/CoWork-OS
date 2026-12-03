@@ -17,6 +17,10 @@ must still apply; drop rows that upstream has absorbed. Update this file in the 
 | 2026-12-03 | `src/electron/preload.ts` | `getRestrictions` bridge next to `getGatewayChannels` | Renderer reads restrictions | Re-add one line |
 | 2026-12-03 | `src/renderer/components/Settings.tsx` | Filter sidebar items, search entries and "More Channels" sub-tabs with `useRestrictions()`; add a dedicated Teams sidebar item (shown only when Teams is the sole channel) (+2 imports) | Hide disabled channel UI | Re-apply `grep -n "fork: restriction plugins"` sites; take upstream's version of surrounding code first |
 | 2026-12-03 | `src/electron/gateway/__tests__/channel-registry.test.ts` | Mock `restriction-service.isChannelAllowed` to true | The bundled pack would hide channels this suite tests | Re-add the `vi.mock` line |
+| 2026-12-03 | `src/electron/gateway/index.ts` | Teams-over-Graph: guard in `createAdapterForChannel` routing `config.graph === true` rows to the new adapter; `findTeamsGraphChannel`, `saveTeamsGraphSignIn`, `removeTeamsGraphChannel` methods (+3 imports) | Signed-in-user Teams without a bot, plus one sign-in shared with Outlook | Re-add the `isTeamsGraphChannel` guard at the top of `case "teams":` and the three methods before `updateChannel`; see `docs/fork-patch-details.md` |
+| 2026-12-03 | `src/electron/main.ts` | `setupRestrictionsHandlers(() => channelGateway)` | Give the Teams sign-in handler the live gateway | Re-add the arrow argument |
+| 2026-12-03 | `src/electron/preload.ts` | 3 bridges: `teamsGraphSigninStatus`, `teamsGraphSigninStart`, `teamsGraphSignout` | Expose the sign-in flow to the renderer | Re-add after `getRestrictions` |
+| 2026-12-03 | `src/renderer/components/TeamsSettings.tsx` | Whole file replaced by a single "Sign in with Microsoft" page | The bot credential form cannot be used (company disallows Teams bots) | On conflict take OUR version in full; upstream's bot form is intentionally unused |
 
 ## Files we added (no upstream conflict expected)
 
@@ -29,6 +33,9 @@ must still apply; drop rows that upstream has absorbed. Update this file in the 
 | `src/electron/ipc/restrictions-handlers.ts` | `restrictions:get` IPC handler |
 | `src/renderer/hooks/useRestrictions.ts` | Renderer hook |
 | `src/electron/utils/microsoft-graph-env-oauth.ts` (+ test) | Delegated Microsoft sign-in using env-baked `MSGRAPH_*` credentials and a FIXED redirect URI (default `http://localhost:7860/auth/callback`, as registered on the Prism Azure app). Reads `.env` (gitignored) for gaps in the real environment |
+| `src/electron/gateway/channels/teams-graph-reader.ts`, `teams-graph.ts`, `teams-graph-wiring.ts` (+ tests) | Teams-over-Graph adapter: trigger rules, polling adapter, row-to-adapter wiring |
+| `src/electron/extensions/teams-reader-plugins.ts` | Loads declarative `cowork.teams-reader.json` reader plugins from trusted dirs |
+| `resources/plugin-packs/teams-self-chat/cowork.teams-reader.json` | The bundled self-chat reader plugin |
 | `resources/plugin-packs/enterprise-restrictions/cowork.restrictions.json` | The org policy itself (currently: channels allow `teams` only) |
 | `src/shared/__tests__/restrictions.test.ts`, `src/electron/extensions/__tests__/restriction-service.test.ts` | Tests |
 | `docs/fork-restrictions-plugin-spec.md` | Design spec for restriction plugins (feature disable / UI hide) |

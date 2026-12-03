@@ -84,6 +84,47 @@ not wait for the deferred plugin registry (`main.ts` `deferStartupTask("plugin-r
   `registry.ts` but I found no consumer). Not needed for this design, but worth knowing before relying on them.
 - Stable IDs for `ui.hide`. Start with settings tab keys already used in `Settings.tsx`.
 
+## Teams over Microsoft Graph (delegated sign-in)
+
+Replaces the Bot Framework Teams channel for this fork: the company does not allow registering a Teams bot, so the
+agent acts as the signed-in user through Microsoft Graph. The bot adapter stays in the code, unused and hidden.
+
+**Goal:** a user messages their own Teams self-chat and the agent acts for them (files, tasks, Outlook mail).
+
+**Credentials:** baked in via `MSGRAPH_CLIENT_ID`, `MSGRAPH_CLIENT_SECRET`, `MSGRAPH_TENANT_ID`,
+`MSGRAPH_REDIRECT_URI` (real environment, or a gitignored `.env`). The redirect URI is fixed by the Azure app
+registration (`http://localhost:7860/auth/callback`). Implemented in `src/electron/utils/microsoft-graph-env-oauth.ts`.
+
+**Single sign-in (required).** CoWork's Outlook mailbox does not use the Teams channel. It reads the `email` channel
+row (`config.oauthProvider = "microsoft"`, `oauthClientId`, `oauthClientSecret`, `refreshToken`) and refreshes its own
+tokens with `Mail.ReadWrite`. So one sign-in must do two things:
+
+1. Request Teams and mail scopes in one consent (`User.Read`, `Chat.Read`, `ChatMessage.Send`, `Mail.ReadWrite`,
+   `offline_access`). One Graph refresh token can later be redeemed for either subset.
+2. Store that refresh token in the Teams channel row and also in an `email` channel row, so the mailbox tools work
+   with no second sign-in.
+
+The `email` row is only storage for mailbox access. Email stays disabled as a communication channel: the restriction
+gates still stop it from loading in the gateway, so inbox messages never become agent tasks.
+
+**Open risks, to verify at the first real sign-in:**
+- The Azure app may not allow `Mail.ReadWrite` (Prism's own scope list only has `Mail.Read` and `Mail.Send`) or may
+  need admin consent for chat scopes. If so, mailbox tools cannot share the sign-in until the app is changed.
+- A refresh token must be redeemable for each scope subset. This is documented Microsoft behavior but untested here.
+
+**Reader plugins (declarative, trusted directories only).** Each is a manifest with a `teamsReader` block; no code runs.
+
+| Plugin | Trigger | Where | Safeguards |
+| --- | --- | --- | --- |
+| `teams-self-chat` (base) | the user only | their self-chat | keyword required |
+| `teams-my-messages` | the user only | any chat they are in | keyword required |
+| `teams-selected-channels` | anyone in the channel | only explicitly chosen channels | keyword, limited access profile, `[CoWork]` reply prefix, rate limit |
+
+With no reader plugin installed the channel signs in but reads nothing.
+
+**Safety defaults:** tasks from Teams run in a bounded access profile; risky actions ask in the same chat and the user
+answers `/approve` or `/deny`.
+
 ## Testing
 
 - Unit tests for merge/helpers in `src/shared/__tests__/restrictions.test.ts`.

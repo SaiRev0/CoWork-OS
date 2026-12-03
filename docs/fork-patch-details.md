@@ -187,6 +187,32 @@ Four edits:
 4. User-scope extensions (`~/.cowork/extensions`) are never a source of restrictions.
 5. The renderer hides UI, but the main process enforces. Do not rely on the UI gate alone.
 
+## Teams over Microsoft Graph (patch summary)
+
+New files, no upstream conflicts expected:
+
+| File | Purpose |
+| --- | --- |
+| `src/electron/gateway/channels/teams-graph-reader.ts` | Pure trigger-evaluation rules (reader modes, keyword, HTML stripping). 20 unit tests. |
+| `src/electron/gateway/channels/teams-graph.ts` | `ChannelAdapter` that polls Graph, dispatches messages, sends replies. 12 unit tests. |
+| `src/electron/gateway/channels/teams-graph-wiring.ts` | Glues a stored channel row to the adapter; mirrors the refresh token to the mailbox row for single sign-in. |
+| `src/electron/extensions/teams-reader-plugins.ts` | Loads `cowork.teams-reader.json` from trusted dirs; declarative only. |
+| `resources/plugin-packs/teams-self-chat/cowork.teams-reader.json` | The bundled self-chat reader plugin. |
+| `src/renderer/components/TeamsSettings.tsx` | Replacement settings page — a single Sign-in button. |
+
+Upstream file patches:
+
+| File | Change | How to re-apply on conflict |
+| --- | --- | --- |
+| `src/electron/gateway/index.ts` | 2 new imports + a gate in `createAdapterForChannel` to route `config.graph === true` rows to the new adapter instead of the Bot Framework adapter. 3 new methods: `findTeamsGraphChannel`, `saveTeamsGraphSignIn`, `removeTeamsGraphChannel`. | Re-add the guard at the top of the `case "teams":` block; re-add the methods near `removeChannel`. |
+| `src/electron/ipc/restrictions-handlers.ts` | Extended with Teams sign-in IPC handlers and the `gateway` parameter. | File is ours; no rebase conflict. |
+| `src/electron/main.ts` | Pass `() => channelGateway` to `setupRestrictionsHandlers()`. | Re-add the arrow after `setupRestrictionsHandlers(`. |
+| `src/electron/preload.ts` | 3 new IPC bridges (`teamsGraphSigninStatus`, `teamsGraphSigninStart`, `teamsGraphSignout`). | Re-add after `getRestrictions`. |
+
+**Single sign-in**: `saveTeamsGraphSignIn` writes the refresh token to both the `teams` channel row and an `email` channel
+row (`config.teamsGraphShared = true`). The email row is storage only; it never loads as a comms channel (restriction
+gate still active). `mirrorToMailbox` in `teams-graph-wiring.ts` keeps the email row current on every token refresh.
+
 ## Verification after any rebase or conflict resolution
 
 Use Node 24 (`nvm use 24.22.2`); the default shell Node here is 20 and breaks the Vitest reporter.
