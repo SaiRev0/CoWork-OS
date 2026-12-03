@@ -99,7 +99,9 @@ export class SecurityManager {
     // Email authorization is handled by mailbox ownership and optional sender filters,
     // not chat-style pairing or user allowlists.
     const mode: SecurityMode =
-      channel.type === "email" ? "open" : contextPolicy.securityMode || securityConfig.mode;
+      channel.type === "email" || channel.config?.graph === true // fork: Teams-over-Graph
+        ? "open"
+        : contextPolicy.securityMode || securityConfig.mode;
 
     // Get denied tools for this context
     const deniedTools = contextPolicy.toolRestrictions || [];
