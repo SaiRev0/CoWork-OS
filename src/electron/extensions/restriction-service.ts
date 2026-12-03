@@ -64,7 +64,8 @@ export function loadRestrictionsFromDirs(dirs: string[]): Restrictions {
   return mergeRestrictions(dirs.flatMap((dir) => loadRestrictionManifestsFromDir(dir)));
 }
 
-function getTrustedDirs(): string[] {
+/** Bundled plugin-packs dir plus the organization plugin dir. Never user-scope extensions. */
+export function getTrustedDirs(): string[] {
   const dirs: string[] = [];
 
   let isPackaged = false;
