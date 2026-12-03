@@ -1,0 +1,36 @@
+name: Sync main from upstream
+
+# Fast-forwards this fork's `main` to CoWork-OS/CoWork-OS `main`.
+# Scheduled workflows only run from the repo's DEFAULT branch, so this file must live there
+# (custom/main-patches). It never touches custom/main-patches itself.
+#
+# Needs a repo secret SYNC_TOKEN: a PAT (classic: `repo` + `workflow` scopes, or fine-grained with
+# Contents + Workflows read/write on this repo). GITHUB_TOKEN cannot push upstream commits that change
+# .github/workflows/*, which happens often.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'SaiRev0/CoWork-OS'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fast-forward main from upstream
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::SYNC_TOKEN secret is not set"; exit 1
+          fi
+          # merge-upstream is a fast-forward only; it returns 409 if main has diverged.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main
