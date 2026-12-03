@@ -283,6 +283,9 @@ export class TeamsGraphAdapter implements ChannelAdapter {
         isGroup: chatId !== this.selfChatId && trigger.senderId !== this.selfUserId,
         text: trigger.prompt,
         timestamp: trigger.timestamp,
+        ...(trigger.reader.agentRoleId
+          ? { metadata: { agentRoleId: trigger.reader.agentRoleId } }
+          : {}),
         raw: undefined,
       };
       for (const handler of this.messageHandlers) {

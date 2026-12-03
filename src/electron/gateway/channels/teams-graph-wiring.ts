@@ -5,6 +5,7 @@
 
 import type { TeamsTokenState } from "../../meetings/teams/teams-graph-client";
 import { getTeamsReaders } from "../../extensions/teams-reader-plugins";
+import { DEFAULT_TEAMS_TRIGGERS, mergeReaders, parseTriggers, readersFromTriggers } from "./teams-graph-triggers";
 import { readMicrosoftGraphEnvConfig } from "../../utils/microsoft-graph-env-oauth";
 import { createTeamsGraphAdapter, type TeamsGraphAdapter } from "./teams-graph";
 
@@ -37,9 +38,14 @@ export function createTeamsGraphAdapterForChannel(
 ): TeamsGraphAdapter {
   let tokens: TeamsTokenState = tokenStateFromConfig(channel.config);
 
+  const userReaders = readersFromTriggers(
+    parseTriggers(channel.config.triggers) || DEFAULT_TEAMS_TRIGGERS,
+  );
+  const allReaders = mergeReaders(readers(), userReaders);
+
   return createTeamsGraphAdapter({
     enabled: channel.enabled,
-    readers: readers(),
+    readers: allReaders,
     loadTokens: () => tokens,
     saveTokens: async (update) => {
       tokens = { ...tokens, ...update };

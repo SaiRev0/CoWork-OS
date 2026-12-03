@@ -17,6 +17,10 @@ export interface TeamsReaderSettings {
   keyword: string;
   /** Chat ids the "selected-channels" mode may read. Ignored by the other modes. */
   allowedChatIds: string[];
+  /** Agent role (bot) that answers messages matching this reader. Unset = the channel default. */
+  agentRoleId?: string;
+  /** Human label shown in settings, e.g. "Email assistant". */
+  label?: string;
 }
 
 export const DEFAULT_TEAMS_KEYWORD = "!prism";
@@ -82,6 +86,8 @@ export interface TriggerContext {
 }
 
 export interface Trigger {
+  /** The reader that matched, so the right bot answers. */
+  reader: TeamsReaderSettings;
   messageId: string;
   prompt: string;
   senderId: string;
@@ -125,6 +131,7 @@ export function evaluateMessage(message: GraphChatMessage, ctx: TriggerContext):
 
   const timestamp = message.createdDateTime ? new Date(message.createdDateTime) : new Date();
   return {
+    reader: settings,
     messageId: id,
     prompt,
     senderId,

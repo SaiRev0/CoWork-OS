@@ -24,7 +24,7 @@ export function parseTeamsReaderManifest(raw: unknown): TeamsReaderSettings | nu
   if (!raw || typeof raw !== "object") return null;
   const reader = (raw as Record<string, unknown>).teamsReader;
   if (!reader || typeof reader !== "object") return null;
-  const { mode, keyword, chatIds } = reader as Record<string, unknown>;
+  const { mode, keyword, chatIds, agentRoleId, label } = reader as Record<string, unknown>;
   if (typeof mode !== "string" || !MODES.includes(mode as TeamsReaderMode)) return null;
 
   const allowedChatIds = Array.isArray(chatIds)
@@ -36,7 +36,33 @@ export function parseTeamsReaderManifest(raw: unknown): TeamsReaderSettings | nu
     mode: mode as TeamsReaderMode,
     keyword: normalizeKeyword(keyword),
     allowedChatIds: mode === "selected-channels" ? allowedChatIds : [],
+    ...(typeof agentRoleId === "string" && agentRoleId.trim()
+      ? { agentRoleId: agentRoleId.trim() }
+      : {}),
+    ...(typeof label === "string" && label.trim() ? { label: label.trim().slice(0, 80) } : {}),
   };
+}
+
+/**
+ * Two readers that would both claim the same keyword in the same mode make routing ambiguous (which bot
+ * answers?). Keep the first and report the rest so the settings page can warn.
+ */
+export function dedupeReaders(readers: TeamsReaderSettings[]): {
+  readers: TeamsReaderSettings[];
+  conflicts: TeamsReaderSettings[];
+} {
+  const taken = new Set<string>();
+  const kept: TeamsReaderSettings[] = [];
+  const conflicts: TeamsReaderSettings[] = [];
+  for (const reader of readers) {
+    const key = `${reader.mode}:${reader.keyword}`;
+    if (taken.has(key)) conflicts.push(reader);
+    else {
+      taken.add(key);
+      kept.push(reader);
+    }
+  }
+  return { readers: kept, conflicts };
 }
 
 export function loadTeamsReadersFromDirs(dirs: string[]): TeamsReaderSettings[] {
@@ -54,14 +80,14 @@ export function loadTeamsReadersFromDirs(dirs: string[]): TeamsReaderSettings[] 
       try {
         if (!fs.existsSync(file)) continue;
         const reader = parseTeamsReaderManifest(JSON.parse(fs.readFileSync(file, "utf-8")));
-        if (reader) readers.set(JSON.stringify(reader), reader);
+        if (reader) readers.set(`${entry.name}:${JSON.stringify(reader)}`, reader);
         else logger.warn(`Ignoring invalid Teams reader manifest ${file}`);
       } catch (error) {
         logger.warn(`Ignoring unreadable Teams reader manifest ${file}:`, error);
       }
     }
   }
-  return [...readers.values()];
+  return dedupeReaders([...readers.values()]).readers;
 }
 
 /** Installed readers, re-read each call so installing or removing a plugin needs no code change. */
