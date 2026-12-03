@@ -110,6 +110,7 @@ import { setupMissionControlHandlers } from "./ipc/mission-control-handlers";
 import { setupPluginPackHandlers } from "./ipc/plugin-pack-handlers";
 import { setupPluginDistributionHandlers } from "./ipc/plugin-distribution-handlers";
 import { setupAdminPolicyHandlers } from "./ipc/admin-policy-handlers";
+import { setupRestrictionsHandlers } from "./ipc/restrictions-handlers";
 import { setupAgentSecurityHandlers } from "./ipc/agent-security-handlers";
 import { NumbatService } from "./security/numbat";
 import { setupWorktreeHandlers } from "./ipc/worktree-handlers";
@@ -4160,6 +4161,7 @@ if (isMacSafeStorageMigrationWorker) {
       // Initialize Admin Policy handlers
       try {
         setupAdminPolicyHandlers();
+        setupRestrictionsHandlers();
         setupAgentSecurityHandlers();
         logger.debug("Admin Policy handlers initialized");
       } catch (error) {

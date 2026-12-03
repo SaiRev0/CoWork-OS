@@ -3474,6 +3474,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   // Gateway / Channel APIs
   getGatewayChannels: () => ipcRenderer.invoke(IPC_CHANNELS.GATEWAY_GET_CHANNELS),
+  getRestrictions: () => ipcRenderer.invoke("restrictions:get"),
   listIntegrationMentionOptions: () =>
     ipcRenderer.invoke(IPC_CHANNELS.INTEGRATION_MENTION_OPTIONS) as Promise<
       IntegrationMentionOption[]

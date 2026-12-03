@@ -121,6 +121,8 @@ import {
   resolveOpenRouterSignIn,
   selectClaudeModelKey,
 } from "./settings-llm-helpers";
+import { useRestrictions } from "../hooks/useRestrictions";
+import { isSecondaryChannelHidden, isSettingsTabHidden } from "../../shared/restrictions";
 import "./settings.css";
 
 function lazySettingsPanel<T extends ComponentType<Any>>(
@@ -879,6 +881,12 @@ const sidebarItems: SidebarItem[] = [
     icon: <Hash {...I} />,
   },
   {
+    tab: "teams", // fork: restriction plugins (shown only when Teams is the sole channel)
+    label: "Teams",
+    group: "Communication",
+    icon: <UsersRound {...I} />,
+  },
+  {
     tab: "morechannels",
     label: "More Channels",
     group: "Communication",
@@ -1425,17 +1433,23 @@ const SettingsSidebar = memo(function SettingsSidebar({
   const sidebarSearchRef = useRef<HTMLInputElement>(null);
   const deferredSidebarSearch = useDeferredValue(sidebarSearch);
   const hasSidebarSearch = sidebarSearch.trim().length > 0;
+  const restrictions = useRestrictions(); // fork: restriction plugins
 
   const filteredSidebarItems = useMemo(() => {
     return settingsSidebarItems
       .filter((item) => !item.macOnly || isMacPlatform)
+      .filter((item) => !isSettingsTabHidden(restrictions, item.tab)) // fork: restriction plugins
       .map((item) => {
         const entries: SidebarSearchEntry[] = [
           {
             terms: [getSidebarItemLabel(item), item.group],
             target: { tab: item.tab },
           },
-          ...(sidebarSearchEntries[item.tab] ?? []),
+          ...(sidebarSearchEntries[item.tab] ?? []).filter(
+            (entry) =>
+              !entry.target?.secondaryChannel ||
+              !isSecondaryChannelHidden(restrictions, entry.target.secondaryChannel),
+          ), // fork: restriction plugins
         ];
         const matchedEntry = findSettingsSidebarSearchEntry(entries, deferredSidebarSearch, [
           getSidebarItemLabel(item),
@@ -1448,7 +1462,7 @@ const SettingsSidebar = memo(function SettingsSidebar({
         };
       })
       .filter((entry) => entry.matches);
-  }, [deferredSidebarSearch, isMacPlatform]);
+  }, [deferredSidebarSearch, isMacPlatform, restrictions]);
 
   return (
     <div className="settings-sidebar">
@@ -1645,6 +1659,7 @@ export function Settings({
       : null,
   );
   const [activeSecondaryChannel, setActiveSecondaryChannel] = useState<SecondaryChannel>("teams");
+  const restrictions = useRestrictions(); // fork: restriction plugins
   const [activeSkillsSubTab, setActiveSkillsSubTab] = useState<"custom" | "store">(
     initialTab === "skillhub" || !hasHostMethods("listCustomSkills", "getCustomSkillSettings")
       ? "store"
@@ -9681,18 +9696,29 @@ export function Settings({
                 <WhatsAppSettings />
               ) : activeTab === "morechannels" || activeTab === "teams" ? (
                 (() => {
-                  const effectiveSecondary =
+                  const visibleSecondaryItems = secondaryChannelItems.filter(
+                    (item) => !isSecondaryChannelHidden(restrictions, item.key),
+                  ); // fork: restriction plugins
+                  const requestedSecondary =
                     activeTab === "teams" ? activeTab : activeSecondaryChannel;
+                  const effectiveSecondary = visibleSecondaryItems.some(
+                    (item) => item.key === requestedSecondary,
+                  )
+                    ? requestedSecondary
+                    : visibleSecondaryItems[0]?.key;
                   return (
                     <div className="more-channels-panel">
+                      {visibleSecondaryItems.length > 1 && ( // fork: restriction plugins
                       <div className="more-channels-header">
                         <h2>More Channels</h2>
                         <p className="settings-description">
                           Configure additional messaging platforms
                         </p>
                       </div>
+                      )}
+                      {visibleSecondaryItems.length > 1 && ( // fork: restriction plugins
                       <div className="more-channels-tabs">
-                        {secondaryChannelItems.map((item) => (
+                        {visibleSecondaryItems.map((item) => (
                           <button
                             key={item.key}
                             className={`more-channels-tab ${effectiveSecondary === item.key ? "active" : ""}`}
@@ -9706,6 +9732,7 @@ export function Settings({
                           </button>
                         ))}
                       </div>
+                      )}
                       <div className="more-channels-content">
                         {effectiveSecondary === "teams" && <TeamsSettings />}
                         {effectiveSecondary === "discord" && <DiscordSettings />}
