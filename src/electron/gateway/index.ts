@@ -89,6 +89,10 @@ import {
 } from "../../shared/microsoft-email";
 import { createLogger } from "../utils/logger";
 import { assertChannelAllowed, isChannelAllowed } from "../extensions/restriction-service";
+import { isTeamsGraphChannel, createTeamsGraphAdapterForChannel } from "./channels/teams-graph-wiring";
+import type { MicrosoftGraphEnvConfig } from "../utils/microsoft-graph-env-oauth";
+import type { MicrosoftEmailOAuthResult } from "../utils/microsoft-email-oauth";
+import { TEAMS_GRAPH_SCOPES } from "./channels/teams-graph";
 import { refreshMicrosoftEmailAccessToken } from "../utils/microsoft-email-oauth";
 import {
   registerChannelLiveFetchProvider,
@@ -1621,6 +1625,96 @@ export class ChannelGateway {
     });
   }
 
+
+  // ---- Teams Graph sign-in helpers (fork-only) -------------------------------------------
+
+  async findTeamsGraphChannel(): Promise<{ id: string; account?: string } | undefined> {
+    const channel = await this.channelRepo.findByType("teams");
+    if (!channel || !isTeamsGraphChannel(channel)) return undefined;
+    return { id: channel.id, account: channel.config.account as string | undefined };
+  }
+
+  async saveTeamsGraphSignIn(options: {
+    tokens: MicrosoftEmailOAuthResult;
+    envConfig: MicrosoftGraphEnvConfig;
+  }): Promise<string> {
+    const { tokens, envConfig } = options;
+    const tokenExpiresAt = tokens.expiresIn ? Date.now() + tokens.expiresIn * 1000 : undefined;
+
+    // Identify the signed-in user.
+    const me = await fetch("https://graph.microsoft.com/v1.0/me?$select=userPrincipalName,displayName", {
+      headers: { Authorization: `Bearer ${tokens.accessToken}` },
+    }).then((r) => (r.ok ? r.json() : null) as Promise<{ userPrincipalName?: string; displayName?: string } | null>);
+    const account = me?.userPrincipalName || me?.displayName || "";
+
+    const teamsConfig = {
+      graph: true,
+      account,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      tokenExpiresAt,
+      scopes: tokens.scopes ?? TEAMS_GRAPH_SCOPES,
+    };
+
+    // Create or update the teams channel row.
+    const existing = await this.channelRepo.findByType("teams");
+    if (existing && isTeamsGraphChannel(existing)) {
+      await this.channelRepo.update(existing.id, { config: teamsConfig });
+      await this.enableChannel(existing.id);
+    } else {
+      const channel = await this.channelRepo.createIfTypeAbsent({
+        type: "teams",
+        name: "Microsoft Teams",
+        enabled: true,
+        config: teamsConfig,
+        securityConfig: { mode: "open", allowedUsers: [], pairingCodeTTL: 300, maxPairingAttempts: 5, rateLimitPerMinute: 30 },
+        status: "disconnected",
+      });
+      if (channel) await this.enableChannel(channel.id);
+    }
+
+    // Also create/update an email channel row so the mailbox tools share the same sign-in.
+    // The email channel is storage-only: our restriction gates stop it loading as a comms channel.
+    const mailConfig = {
+      teamsGraphShared: true,
+      authMethod: "oauth",
+      oauthProvider: "microsoft",
+      oauthClientId: envConfig.clientId,
+      oauthClientSecret: envConfig.clientSecret,
+      oauthTenant: envConfig.tenant,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      tokenExpiresAt,
+      scopes: tokens.scopes ?? TEAMS_GRAPH_SCOPES,
+      email: account,
+      displayName: account,
+    };
+    const mail = await this.channelRepo.findByType("email");
+    if (mail) {
+      await this.channelRepo.update(mail.id, { config: mailConfig });
+    } else {
+      await this.channelRepo.createIfTypeAbsent({
+        type: "email",
+        name: "Outlook (from Teams sign-in)",
+        enabled: false,
+        config: mailConfig,
+        securityConfig: { mode: "open", allowedUsers: [], pairingCodeTTL: 300, maxPairingAttempts: 5, rateLimitPerMinute: 30 },
+        status: "disconnected",
+      });
+    }
+
+    return account;
+  }
+
+  async removeTeamsGraphChannel(): Promise<void> {
+    const channel = await this.channelRepo.findByType("teams");
+    if (!channel || !isTeamsGraphChannel(channel)) return;
+    await this.removeChannel(channel.id);
+    // Clear the shared mailbox row too.
+    const mail = await this.channelRepo.findByType("email");
+    if (mail?.config?.teamsGraphShared === true) await this.channelRepo.delete(mail.id);
+  }
+
   /**
    * Update a channel configuration
    */
@@ -2405,6 +2499,9 @@ export class ChannelGateway {
         });
 
       case "teams": {
+        if (isTeamsGraphChannel(channel)) { // fork: Teams-over-Graph
+          return createTeamsGraphAdapterForChannel(channel, this.channelRepo);
+        }
         const appId = channel.config.appId as string,
           tenantId = channel.config.tenantId as string | undefined;
         const adapter = createTeamsAdapter({

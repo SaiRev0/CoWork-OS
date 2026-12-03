@@ -4161,7 +4161,7 @@ if (isMacSafeStorageMigrationWorker) {
       // Initialize Admin Policy handlers
       try {
         setupAdminPolicyHandlers();
-        setupRestrictionsHandlers();
+        setupRestrictionsHandlers(() => channelGateway);
         setupAgentSecurityHandlers();
         logger.debug("Admin Policy handlers initialized");
       } catch (error) {

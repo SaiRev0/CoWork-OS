@@ -3475,6 +3475,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // Gateway / Channel APIs
   getGatewayChannels: () => ipcRenderer.invoke(IPC_CHANNELS.GATEWAY_GET_CHANNELS),
   getRestrictions: () => ipcRenderer.invoke("restrictions:get"),
+  teamsGraphSigninStatus: () => ipcRenderer.invoke("teams-graph:signin:status"),
+  teamsGraphSigninStart: () => ipcRenderer.invoke("teams-graph:signin:start"),
+  teamsGraphSignout: () => ipcRenderer.invoke("teams-graph:signout"),
   listIntegrationMentionOptions: () =>
     ipcRenderer.invoke(IPC_CHANNELS.INTEGRATION_MENTION_OPTIONS) as Promise<
       IntegrationMentionOption[]
