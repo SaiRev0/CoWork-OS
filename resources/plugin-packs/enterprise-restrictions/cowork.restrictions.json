@@ -1,0 +1,7 @@
+{
+  "name": "enterprise-restrictions",
+  "restrictions": {
+    "channels": { "allow": ["teams"] }
+  },
+  "ui": { "hide": [] }
+}
