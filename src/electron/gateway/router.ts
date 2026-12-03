@@ -2310,6 +2310,9 @@ export class MessageRouter {
     // Handle the message based on content
     await this.routeMessage(adapter, message, session.id, {
       ...securityResult,
+      ...(typeof message.metadata?.agentRoleId === "string" // fork: Teams-over-Graph trigger -> agent
+        ? { agentRoleId: message.metadata.agentRoleId }
+        : {}),
       ...(channelSpecialization
         ? {
             channelSpecialization: {
@@ -7836,6 +7839,12 @@ export class MessageRouter {
   /**
    * Handle task failure
    */
+  /** Synchronously cancel any pending streaming update for a task. Call before async failure handling. */
+  cancelStreamingUpdate(taskId: string): void { // fork: suppress duplicate error message on Teams
+    this.suppressedTaskUpdateIds.add(taskId);
+    this.clearStreamingUpdate(taskId);
+  }
+
   async handleTaskFailure(taskId: string, error: string): Promise<void> {
     const pending = this.pendingTaskResponses.get(taskId);
     if (!pending) {

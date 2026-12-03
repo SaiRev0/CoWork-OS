@@ -340,6 +340,7 @@ export class ChannelGateway {
     // Note: daemon emits { taskId, error } or { taskId, message }
     const onError = (data: { taskId: string; error?: string; message?: string }) => {
       const errorMsg = data.error || data.message || "Unknown error";
+      this.router.cancelStreamingUpdate(data.taskId); // fork: prevent buffered streaming msg racing the error
       this.detachRouterWork(
         this.router.handleTaskFailure(data.taskId, errorMsg),
         "handleTaskFailure",
